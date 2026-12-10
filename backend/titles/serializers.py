@@ -1,4 +1,6 @@
 # NUEVO DJANGO-REACT
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
 from .models import Actor, Category, Platform, Title
 from tracking.models import Tracking
@@ -79,9 +81,9 @@ class TitleSerializer(serializers.ModelSerializer):
 
 
 class TitleWriteSerializer(serializers.ModelSerializer):
-    categories = serializers.ListField(child=serializers.DictField())
-    actors = serializers.ListField(child=serializers.DictField())
-    platforms = serializers.ListField(child=serializers.DictField())
+    categories = serializers.ListField(child=serializers.DictField(), required=False)
+    actors = serializers.ListField(child=serializers.DictField(), required=False)
+    platforms = serializers.ListField(child=serializers.DictField(), required=False)
     tracking = TrackingWriteSerializer(required=False)
 
     class Meta:
@@ -100,17 +102,26 @@ class TitleWriteSerializer(serializers.ModelSerializer):
             'tracking'
         ]
 
-    def _process_catalogs(self, Catalog, catalogs_data):
+    def _process_catalogs(self, Catalog, catalogs_data, field_name):
         catalog_instances = []
         for item in catalogs_data:
-            id = item.get("id")
-            name = item.get("name", "").strip()
+            catalog_id = item.get("id")
+            name = (item.get("name") or "").strip()
 
-            if id:
-                # Categoría ya existente
-                catalog = Catalog.objects.get(pk=id)
+            if catalog_id:
+                # Elemento existente: debe existir para evitar un 500
+                try:
+                    catalog = Catalog.objects.get(pk=catalog_id)
+                except Catalog.DoesNotExist:
+                    raise serializers.ValidationError({
+                        field_name: [f"El elemento con id {catalog_id} no existe."]
+                    })
             else:
-                # Sin id -> crear (o get_or_create si quieres evitar duplicados por nombre)
+                # Sin id -> crear por nombre, pero sin permitir nombres vacíos
+                if not name:
+                    raise serializers.ValidationError({
+                        field_name: ["El nombre no puede estar vacío."]
+                    })
                 catalog, _ = Catalog.objects.get_or_create(name=name)
 
             catalog_instances.append(catalog)
@@ -136,9 +147,15 @@ class TitleWriteSerializer(serializers.ModelSerializer):
         for field, value in tracking_data.items():
             setattr(tracking, field, value)
 
-        tracking.full_clean()
+        # full_clean lanza ValidationError de Django; lo convertimos en un 400 de DRF
+        try:
+            tracking.full_clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"tracking": exc.messages})
+
         tracking.save()
 
+    @transaction.atomic
     def create(self, validated_data):
         request = self.context.get("request")
         validated_data["user"] = request.user
@@ -150,9 +167,9 @@ class TitleWriteSerializer(serializers.ModelSerializer):
 
         title = super().create(validated_data)
 
-        categories = self._process_catalogs(Category, categories_data)
-        actors = self._process_catalogs(Actor, actors_data)
-        platforms = self._process_catalogs(Platform, platforms_data)
+        categories = self._process_catalogs(Category, categories_data, "categories")
+        actors = self._process_catalogs(Actor, actors_data, "actors")
+        platforms = self._process_catalogs(Platform, platforms_data, "platforms")
 
         title.categories.set(categories)
         title.actors.set(actors)
@@ -163,6 +180,7 @@ class TitleWriteSerializer(serializers.ModelSerializer):
 
         return title
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         categories_data = validated_data.pop("categories", None)
         actors_data = validated_data.pop("actors", None)
@@ -172,13 +190,13 @@ class TitleWriteSerializer(serializers.ModelSerializer):
         title = super().update(instance, validated_data)
 
         if categories_data is not None:
-            categories = self._process_catalogs(Category, categories_data)
+            categories = self._process_catalogs(Category, categories_data, "categories")
             title.categories.set(categories)
         if actors_data is not None:
-            actors = self._process_catalogs(Actor, actors_data)
+            actors = self._process_catalogs(Actor, actors_data, "actors")
             title.actors.set(actors)
         if platforms_data is not None:
-            platforms = self._process_catalogs(Platform, platforms_data)
+            platforms = self._process_catalogs(Platform, platforms_data, "platforms")
             title.platforms.set(platforms)
 
         if tracking_data is not None:

@@ -14,6 +14,7 @@ import OtherDataSection from "../title/TitleOtherDataSection ";
 import TrackingSection from "../title/TitleTrackingSection ";
 import FooterSection from "../title/TitleFooterSection";
 import Swal from "sweetalert2";
+import { getApiErrorDetails, getApiErrorMessage } from "../../utils/apiErrors";
 
 function TitlePage() {
 
@@ -50,6 +51,7 @@ function TitlePage() {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
     const [inputValueCategories, setInputValueCategories] = useState("");
     const [inputValueActors, setInputValueActors] = useState("");
@@ -158,14 +160,48 @@ function TitlePage() {
     }, [valueType]);
 
     
+    const clearFieldError = (field: string) => {
+        setFieldErrors((prev) => {
+            if (!prev[field]) return prev;
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
+    };
+
+    const fieldError = (field: string): string | undefined => {
+        if (fieldErrors[field]) return fieldErrors[field];
+        const nested = Object.keys(fieldErrors).find((key) => key.startsWith(`${field}.`));
+        return nested ? fieldErrors[nested] : undefined;
+    };
+
     // -------------------------------------------------------------------- SUBMIT
     const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();
+
+        const validationErrors: Record<string, string> = {};
+        if (!name.trim()) {
+            validationErrors.name = "El título es obligatorio.";
+        }
+        if (!valueType?.value) {
+            validationErrors.type = "Selecciona el tipo: Película o Serie.";
+        }
+        if (showSeassons && (seasons === "" || Number(seasons) < 1)) {
+            validationErrors.seasons = "Indica al menos una temporada.";
+        }
+
+        if (Object.keys(validationErrors).length > 0) {
+            setFieldErrors(validationErrors);
+            setSuccess("");
+            setError("Corrige los campos marcados en rojo.");
+            return;
+        }
 
         try {
             setSaving(true);
             setError("");
             setSuccess("");
+            setFieldErrors({});
 
             const payload = {
                 name,
@@ -199,8 +235,9 @@ function TitlePage() {
                 navigate("/titles");
             }
         } catch (err: unknown) {
-            const anyErr = err as { response?: { data?: { message?: string } } };
-            setError(anyErr?.response?.data?.message || "Error guardando título");
+            const details = getApiErrorDetails(err, "Error guardando título");
+            setError(details.message);
+            setFieldErrors(details.fields);
         } finally {
             setSaving(false);
         }
@@ -251,8 +288,7 @@ function TitlePage() {
 
             setSearchResults(res.data.titles);
         }  catch (err: unknown) {
-            const anyErr = err as { response?: { data?: { message?: string } } };
-            setError(anyErr?.response?.data?.message || "Error buscando en TMDB");
+            setError(getApiErrorMessage(err, "Error buscando en TMDB"));
         } finally {
             setSearchLoading(false);
         }
@@ -323,8 +359,7 @@ function TitlePage() {
             setSearchResults([]);
             setSearchMsg("");
         } catch (err: unknown) {
-            const anyErr = err as { response?: { data?: { message?: string } } };
-            setError(anyErr?.response?.data?.message || "Error obteniendo detalles del título");
+            setError(getApiErrorMessage(err, "Error obteniendo detalles del título"));
         } finally {
             setSearchLoading(false);
         }
@@ -356,8 +391,7 @@ function TitlePage() {
             await api.delete(`/titles/${id}/`);
             navigate("/titles", { replace: true });  // replace = no back button
         } catch (err: unknown) {
-            const anyErr = err as { response?: { data?: { message?: string } } };
-            setError(anyErr?.response?.data?.message || "Error eliminando título");
+            setError(getApiErrorMessage(err, "Error eliminando título"));
         } finally {
             setSaving(false);
         }
@@ -394,7 +428,15 @@ function TitlePage() {
                     setSeasons={setSeasons}
                     description={description}
                     setDescription={setDescription}
-                    showSeassons={showSeassons} />
+                    showSeassons={showSeassons}
+                    errors={{
+                        name: fieldError("name"),
+                        original_title: fieldError("original_title"),
+                        type: fieldError("type"),
+                        year: fieldError("year"),
+                        seasons: fieldError("seasons"),
+                    }}
+                    onClearError={clearFieldError} />
 
                 {/* ------------------------------------- OTROS DATOS */}
                 <OtherDataSection
@@ -412,7 +454,9 @@ function TitlePage() {
                     inputValuePlatforms={inputValuePlatforms}
                     allPlatforms={allPlatforms}
                     setValuePlatforms={setValuePlatforms}
-                    valuePlatforms={valuePlatforms} />
+                    valuePlatforms={valuePlatforms}
+                    errors={fieldErrors}
+                    onClearError={clearFieldError} />
 
                 {/* ------------------------------------- TRACKING */}
                 <TrackingSection
@@ -429,7 +473,9 @@ function TitlePage() {
                     trackingRating={trackingRating}
                     setTrackingRating={setTrackingRating}
                     trackingOpinion={trackingOpinion}
-                    setTrackingOpinion={setTrackingOpinion} />
+                    setTrackingOpinion={setTrackingOpinion}
+                    errors={fieldErrors}
+                    onClearError={clearFieldError} />
                 
 
                 {/* ------------------------------------- FOOTER */}

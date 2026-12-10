@@ -30,9 +30,11 @@ function FooterSection({saving, error, success, isEditing, handleDelete}: Props)
                     </button>
                 </div>        
             </div>
-            <div className="flex px-4 py-1 justify-end h-8 items-center">
+            <div className="flex px-4 py-1 justify-end min-h-8 items-center gap-2">
                 {saving ? <span className="loading loading-spinner loading-xs text-primary"></span> : ''}
-                {error && <span className="text-sm text-red-500">{error}</span>}
+                {error && (
+                <span role="alert" className="text-sm text-red-500 text-right max-w-2xl">{error}</span>
+                )}
                 {success && (
                 <span className="text-sm text-green-600">{success}</span>
                 )}

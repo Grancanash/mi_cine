@@ -47,6 +47,8 @@ interface Props {
     allPlatforms: CatalogOption[];
     setValuePlatforms: React.Dispatch<React.SetStateAction<readonly CatalogOption[]>>;
     valuePlatforms: readonly CatalogOption[];
+    errors: Record<string, string>;
+    onClearError: (field: string) => void;
 }
 
 function TitleOtherDataSection({
@@ -65,6 +67,8 @@ function TitleOtherDataSection({
   allPlatforms,
   setValuePlatforms,
   valuePlatforms,
+  errors,
+  onClearError,
 }: Props) {
     const createOption = (allValues: CatalogOption[], inputValue: string) => {
         return (
@@ -74,7 +78,14 @@ function TitleOtherDataSection({
         );
     };
 
+    const catalogError = (field: string): string | undefined => {
+        if (errors[field]) return errors[field];
+        const nested = Object.keys(errors).find((key) => key.startsWith(`${field}.`));
+        return nested ? errors[nested] : undefined;
+    };
+
     const onChangeCategories = (newValue: MultiValue<CatalogOption>) => {
+        onClearError("categories");
         const newOption = newValue[newValue.length - 1];
         if (newOption && "__isNew__" in newOption) {
             setValueCategories((prev) => [
@@ -110,6 +121,7 @@ function TitleOtherDataSection({
     };
 
     const onChangeActors = (newValue: MultiValue<CatalogOption>) => {
+        onClearError("actors");
         const newOption = newValue[newValue.length - 1];
         if (newOption && "__isNew__" in newOption ) {
             setValueActors((prev) => [
@@ -143,6 +155,7 @@ function TitleOtherDataSection({
     };
 
     const onChangePlatforms = (newValue: MultiValue<CatalogOption>) => {
+        onClearError("platforms");
         const newOption = newValue[newValue.length - 1];
         if (newOption &&  "__isNew__" in newOption) {
             setValuePlatforms((prev) => [
@@ -209,9 +222,10 @@ function TitleOtherDataSection({
         <div className="flex flex-col p-4 gap-4">
             {/* ------------------------------------- CATEGORÍAS (GÉNEROS) */}
             <div className="flex flex-col gap-1">
-            <label className="font-semibold" htmlFor="categories">
+            <label className={`font-semibold ${catalogError("categories") ? "text-red-600" : ""}`} htmlFor="categories">
                 Géneros
             </label>
+            <div className={catalogError("categories") ? "rounded-lg ring-1 ring-red-500" : ""}>
             <AsyncPaginateCreatable
                 inputId="categories"
                 inputValue={inputValueCategories}
@@ -228,12 +242,15 @@ function TitleOtherDataSection({
                 debounceTimeout={300}
                 />
             </div>
+            {catalogError("categories") && <p className="text-xs text-red-600">{catalogError("categories")}</p>}
+            </div>
 
             {/* ------------------------------------- ACTORES (scroll infinito) */}
             <div className="flex flex-col gap-1">
-            <label className="font-semibold" htmlFor="actors">
+            <label className={`font-semibold ${catalogError("actors") ? "text-red-600" : ""}`} htmlFor="actors">
                 Actores
             </label>
+            <div className={catalogError("actors") ? "rounded-lg ring-1 ring-red-500" : ""}>
             <AsyncPaginateCreatable
                 inputId="actors"
                 inputValue={inputValueActors}
@@ -250,12 +267,15 @@ function TitleOtherDataSection({
                 debounceTimeout={300}
                 />
             </div>
+            {catalogError("actors") && <p className="text-xs text-red-600">{catalogError("actors")}</p>}
+            </div>
 
             {/* ------------------------------------- PLATAFORMAS */}
             <div className="flex flex-col gap-1">
-            <label className="font-semibold" htmlFor="platforms">
+            <label className={`font-semibold ${catalogError("platforms") ? "text-red-600" : ""}`} htmlFor="platforms">
                 Plataformas
             </label>
+            <div className={catalogError("platforms") ? "rounded-lg ring-1 ring-red-500" : ""}>
             <AsyncPaginateCreatable
                 inputId="platforms"
                 inputValue={inputValuePlatforms}
@@ -271,6 +291,8 @@ function TitleOtherDataSection({
                 additional={{ page: 1 }}
                 debounceTimeout={300}
                 />
+            </div>
+            {catalogError("platforms") && <p className="text-xs text-red-600">{catalogError("platforms")}</p>}
             </div>
         </div>
         </section>

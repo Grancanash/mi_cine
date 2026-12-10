@@ -301,8 +301,15 @@ class TitlesApiSearchExternalView(View):
             # Título original
             original_name = json.get('original_name') if media_type == 'tv' else json.get(
                 'original_title', json.get('original_name', ''))
-            translation = translate(original_name) if original_name else ''
-            original_title = f"{original_name} (Google Translator: {translation.capitalize()})" if original_name else ''
+
+            # Traducción literal del título original. Es distinta del título
+            # oficial en español (que llega en `name` desde TMDB): sirve para
+            # comparar, por ejemplo 푸른길 -> "El camino azul" (oficial) frente
+            # a "Camino verde/azul" (literal).
+            translation = translate(original_name, json.get('original_language', ''))
+            original_title = original_name
+            if original_name and translation and translation.strip().lower() != original_name.strip().lower():
+                original_title = f"{original_name} (Traducción literal: {translation})"
 
             # Año
             date_str = json.get('first_air_date') if media_type == 'tv' else json.get('release_date', '')

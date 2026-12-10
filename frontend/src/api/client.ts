@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getCookie } from "../utils/cookies";
+import { getApiErrorMessage } from "../utils/apiErrors";
 import type { TitlesResponse } from "../types/TitlesResponse";
 import type { CatalogResponse } from "../types/CatalogResponse";
 import type { Status } from "../types/Status";
@@ -70,9 +71,5 @@ export function handleAxiosError(
     setError: (msg: string) => void,
     defaultMessage = "Se ha producido un error"
 ) {
-    if (axios.isAxiosError(err)) {
-        setError(err.response?.data?.message ?? defaultMessage);
-    } else {
-        setError(err instanceof Error ? err.message : defaultMessage);
-    }
+    setError(getApiErrorMessage(err, defaultMessage));
 }
